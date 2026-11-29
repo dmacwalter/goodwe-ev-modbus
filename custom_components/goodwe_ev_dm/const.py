@@ -1,4 +1,4 @@
-DOMAIN = "goodwe_ev"
+DOMAIN = "goodwe_ev_dm"
 
 CONF_HOST = "host"
 CONF_PORT = "port"

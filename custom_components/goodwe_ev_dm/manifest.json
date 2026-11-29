@@ -1,0 +1,13 @@
+{
+  "domain": "goodwe_ev_dm",
+  "name": "GoodWe EV Charger (DM)",
+  "after_dependencies": ["http"],
+  "codeowners": ["@dmacwalter"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/dmacwalter/goodwe-ev-modbus",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/dmacwalter/goodwe-ev-modbus/issues",
+  "requirements": ["pymodbus>=3.0.0"],
+  "version": "2.0.0"
+}

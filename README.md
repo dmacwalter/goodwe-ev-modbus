@@ -13,6 +13,12 @@ This fork builds on [ondrej111/goodwe-ev-modbus](https://github.com/ondrej111/go
 - **Options flow** — poll intervals and read delay are now tunable from the integration's Configure dialog, and apply live without reloading the integration.
 - **Idle socket release** — when no car is connected, the Modbus connection is closed between polls so the charger isn't held open continuously. While a cable is connected the connection is kept, so control isn't contended mid-session. Retries back off automatically when the charger reports a fault instead of hammering it every 30 seconds.
 
+## Running alongside the original
+
+From 2.0.0 this fork uses its own domain, `goodwe_ev_dm`, so it can be installed next to `ondrej111/goodwe-ev-modbus` (`goodwe_ev`). The charger accepts only one Modbus TCP connection, so enable only one of the two for a given charger at a time.
+
+Upgrading from an earlier version of this fork: the old config entry does not carry over. Delete it under Devices & services, then add **GoodWe EV Charger (DM)**.
+
 ## Requirements
 
 - GoodWe AC EV charger reachable over Modbus TCP (default port 502)
@@ -33,11 +39,11 @@ Click the **Open in HACS** badge at the top of this page, or add manually:
 
 ### Manual
 
-Copy the `custom_components/goodwe_ev` folder into your HA `config/custom_components/` directory and restart.
+Copy the `custom_components/goodwe_ev_dm` folder into your HA `config/custom_components/` directory and restart.
 
 ## Configuration
 
-Go to **Settings → Devices & Services → Add Integration** and search for **GoodWe EV Charger**.
+Go to **Settings → Devices & Services → Add Integration** and search for **GoodWe EV Charger (DM)**.
 
 | Field | Default | Description |
 |---|---|---|

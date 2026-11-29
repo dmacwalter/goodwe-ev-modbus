@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "GoodWe EV Charger",
+        "title": "GoodWe EV Charger (DM)",
         "description": "Connect to your GoodWe EV charger via Modbus TCP.",
         "data": {
           "host": "IP Address",
@@ -11,7 +11,7 @@
         }
       },
       "reconfigure": {
-        "title": "GoodWe EV Charger",
+        "title": "GoodWe EV Charger (DM)",
         "description": "Update the charger's network address, port or Modbus unit ID. The connection is tested before the change is saved.",
         "data": {
           "host": "IP Address",
