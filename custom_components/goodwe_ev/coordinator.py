@@ -140,7 +140,14 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
 
     def _write_register(self, address: int, value: int) -> None:
         self._ensure_connected()
-        resp = self._client.write_registers(address, [value], device_id=self._unit_id)
+        try:
+            resp = self._client.write_registers(
+                address, [value], device_id=self._unit_id
+            )
+        except (ModbusException, OSError):
+            # Drop the dead socket so the next call reconnects.
+            self._client.close()
+            raise
         if resp.isError():
             raise RuntimeError(f"Write failed at register {address}: {resp}")
 
@@ -269,7 +276,9 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
                     continue
                 for i, val in enumerate(resp.registers):
                     raw[start + i] = val
-        except ModbusException as exc:
+        except (ModbusException, OSError) as exc:
+            # pymodbus lets raw socket errors (reset, broken pipe) through and
+            # leaves the socket looking connected, so close it here.
             self._client.close()
             raise UpdateFailed(f"Modbus exception: {exc}") from exc
 
