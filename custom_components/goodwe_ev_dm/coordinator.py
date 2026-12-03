@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from datetime import timedelta
 
@@ -83,6 +84,11 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=scan_interval_idle),
         )
         self._client = ModbusTcpClient(host, port=port, timeout=10)
+        # The sync client is not thread-safe, and polls, entity writes and the
+        # idle release each run in their own executor job. Without this lock a
+        # write that lands mid-poll interleaves requests on the charger's only
+        # socket, or the release closes the socket under a write.
+        self._io_lock = threading.Lock()
         self._unit_id = unit_id
         self.device_info_static: dict = {}
         self._interval_idle = scan_interval_idle
@@ -139,6 +145,10 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
         await self.async_request_refresh()
 
     def _write_register(self, address: int, value: int) -> None:
+        with self._io_lock:
+            self._write_register_locked(address, value)
+
+    def _write_register_locked(self, address: int, value: int) -> None:
         self._ensure_connected()
         try:
             resp = self._client.write_registers(
@@ -184,7 +194,7 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
             # Hand the charger's single Modbus slot back so its cloud uplink
             # can claim it for the rest of the interval. Closing is cheap and
             # _ensure_connected reopens on the next poll or write.
-            await self.hass.async_add_executor_job(self._client.close)
+            await self.hass.async_add_executor_job(self.close)
 
         return data
 
@@ -256,6 +266,10 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
         _LOGGER.debug("Poll interval now %ss (active=%s)", wanted, active)
 
     def _read_data(self) -> dict:
+        with self._io_lock:
+            return self._read_data_locked()
+
+    def _read_data_locked(self) -> dict:
         self._ensure_connected()
 
         raw: dict[int, int] = {}
@@ -387,4 +401,6 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
                 raise UpdateFailed("Cannot connect to GoodWe EV charger")
 
     def close(self) -> None:
-        self._client.close()
+        """Close the socket. Blocking: call from an executor job."""
+        with self._io_lock:
+            self._client.close()
