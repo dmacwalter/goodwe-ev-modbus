@@ -19,7 +19,7 @@ class GoodweSwitchDescription(SwitchEntityDescription):
     register: int = 0
     write_on: int = 1       # value sent to register on turn_on
     write_off: int = 0      # value sent to register on turn_off
-    state_on: int | None = None  # if set, is_on = (data == state_on); else = (data == write_on)
+    state_on: int | bool | None = None  # if set, is_on = (data == state_on); else = (data == write_on)
 
 
 SWITCHES: tuple[GoodweSwitchDescription, ...] = (
@@ -49,14 +49,15 @@ SWITCHES: tuple[GoodweSwitchDescription, ...] = (
     ),
     GoodweSwitchDescription(
         # 10060 is a command register — it does not retain its value after acting.
-        # Read charging state from status (10017 == 3 means charging in progress).
+        # The coordinator derives the state from the charger status, or from
+        # measured power while the status is "upgrading".
         key="charge_control",
-        data_key="status",
+        data_key="charging",
         name="Charging",
         register=REG_CHARGE_CONTROL,
         write_on=2,    # 2 = start
         write_off=1,   # 1 = stop
-        state_on=3,    # status 3 = charging in progress
+        state_on=True,
     ),
 )
 

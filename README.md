@@ -93,6 +93,7 @@ Go to **Settings → Devices & Services → Add Integration** and search for **G
 - Energy consumption sensors (Total/Session/Green/Grid Energy) require charger firmware **V6 or newer**. On earlier firmware these sensors do not report.
 - Total Energy resets to 0 if the charger's internal counter is cleared (e.g. factory reset).
 - The Charging switch reads its state from Charger Status (status = charging), not from the command register, so it accurately reflects whether charging is actually in progress.
+- If Home Assistant restarts while the car is charging, the charger can report `upgrading`, then drop offline briefly when the session ends. The Charging switch stays on while power is still flowing in that status, and the integration retries at the active interval until the charger is back.
 
 ## Supported Models
 

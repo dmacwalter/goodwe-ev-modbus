@@ -50,10 +50,17 @@ RELEASE_WHEN_IDLE = True
 IDLE_FAILURE_GRACE = 3
 
 # Backing off while a cable is connected. Retrying a faulted charger every 30
-# seconds achieves nothing. On either a failed read or a charger-reported
-# fault, wait this long before the next attempt. The connection itself is
-# retained throughout: a cable is connected, so the slot stays ours.
+# seconds achieves nothing. On a charger-reported fault, or once failed reads
+# exceed ACTIVE_READ_RETRIES, wait this long before the next attempt. The
+# connection itself is retained throughout: a cable is connected, so the slot
+# stays ours.
 ACTIVE_BACKOFF = 210
+
+# Failed reads in a row that are retried at the active interval before backing
+# off. The charger restarts itself for a minute or more at the end of a session
+# that went through the "upgrading" status, and going straight to the backoff
+# kept the entities unavailable long after it was reachable again.
+ACTIVE_READ_RETRIES = 10
 
 # Charger statuses treated as a fault for backoff purposes. 8 (start_failed) is
 # included deliberately: a session that will not start is the case this exists
@@ -62,6 +69,12 @@ FAULT_STATUSES = {5, 8}
 
 # Charger statuses that count as "active" for polling-rate purposes.
 ACTIVE_STATUSES = {2, 3}  # handshaking, charging
+
+STATUS_CHARGING = 3
+# Reported after the charger's cloud link takes over mid-session, for example
+# while Home Assistant restarts. The car can go on charging throughout.
+STATUS_UPGRADING = 9
+CAR_CONNECTED = 2
 # Car connection states that count as "active" (1 = half connected, 2 = connected)
 ACTIVE_CAR_STATES = {1, 2}
 

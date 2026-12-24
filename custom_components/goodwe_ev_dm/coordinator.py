@@ -17,6 +17,10 @@ from .const import (
     RELEASE_WHEN_IDLE,
     IDLE_FAILURE_GRACE,
     ACTIVE_BACKOFF,
+    ACTIVE_READ_RETRIES,
+    CAR_CONNECTED,
+    STATUS_CHARGING,
+    STATUS_UPGRADING,
     FAULT_STATUSES,
     SCAN_INTERVAL_IDLE,
     SCAN_INTERVAL_ACTIVE,
@@ -102,6 +106,7 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
         # released rather than squatted on if that first read never succeeds.
         self._active = False
         self._idle_failures = 0
+        self._active_failures = 0
 
     # ── Options ────────────────────────────────────────────────────────────
 
@@ -171,12 +176,16 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
                 return self.data
             if self._active:
                 # Entities still go unavailable — this is a real failure and
-                # should look like one — but the retry waits out the backoff
-                # instead of hammering the charger every 30 seconds.
-                self._enter_backoff("read failed")
+                # should look like one. Retry at the active interval first, as
+                # the charger is usually only restarting, then back off instead
+                # of hammering a charger that stays unreachable.
+                self._active_failures += 1
+                if self._active_failures > ACTIVE_READ_RETRIES:
+                    self._enter_backoff("read failed")
             raise
 
         self._idle_failures = 0
+        self._active_failures = 0
         # Must happen on the event loop, never inside _read_data: assigning
         # update_interval reschedules the refresh timer, which is not
         # thread-safe from an executor thread.
@@ -201,6 +210,18 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
     @staticmethod
     def _charger_faulted(data: dict) -> bool:
         return data.get("fault_state") == "fault" or data.get("status") in FAULT_STATUSES
+
+    @staticmethod
+    def _is_charging(raw: dict[int, int]) -> bool:
+        """Whether a session is running, including while "upgrading".
+
+        In that status the charger no longer reports "charging", but the car
+        keeps drawing power, so go by the car connection and measured power.
+        """
+        status = raw.get(10017, 0)
+        if status == STATUS_UPGRADING:
+            return raw.get(10075, 0) == CAR_CONNECTED and raw.get(10015, 0) > 0
+        return status == STATUS_CHARGING
 
     def _enter_backoff(self, reason: str) -> None:
         """Slow to the backoff cadence until the charger reads clean again.
@@ -359,6 +380,7 @@ class GoodweEVCoordinator(DataUpdateCoordinator):
             "grid_energy":        _u32(raw, 10105) / 10.0,
             # ── Status ────────────────────────────────────────────────────
             "status":             raw.get(10017, 0),
+            "charging":           self._is_charging(raw),
             "car_status":         raw.get(10075, 0),
             "cp_state":           raw.get(10084, 0),
             "charger_type":       raw.get(10059, 0),
